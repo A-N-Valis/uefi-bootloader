@@ -2,6 +2,8 @@
 #include "uefi.hpp"
 #include "types.hpp"
 
+const UINT32 EFI_OPEN_PROTOCOL_GET_PROTOCOL = 0x00000002;
+
 enum EFI_ALLOCATE_TYPE {
     AllocateAnyPages,
     AllocateMaxAddress,
