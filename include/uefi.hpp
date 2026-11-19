@@ -1,4 +1,5 @@
 #pragma once
+#include "boot_services.hpp"
 #include "runtime_services.hpp"
 #include "simple_text.hpp"
 #include "types.hpp"
@@ -37,4 +38,5 @@ struct EFI_SYSTEM_TABLE {
   EFI_HANDLE StandardErrorHandle;
   EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *StdErr;
   EFI_RUNTIME_SERVICES *RuntimeServices;
+  EFI_BOOT_SERVICES *BootServices;
 };
