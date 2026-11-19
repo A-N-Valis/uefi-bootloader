@@ -4,13 +4,18 @@
 #define EFIAPI __attribute__((ms_abi))
 
 using INT32 = std::int32_t;
+using INT16 = std::int16_t;
 using UINTN = std::uintptr_t;
 using UINT64 = std::uint64_t;
 using UINT32 = std::uint32_t;
 using UINT16 = std::uint16_t;
+using UINT8 = std::uint8_t;
 using CHAR16 = char16_t;
 using BOOLEAN = std::uint8_t;
+using VOID = void;
 
 using EFI_STATUS = UINTN;
-using EFI_HANDLE = void *;
-using EFI_EVENT = void *;
+using EFI_HANDLE = VOID *;
+using EFI_EVENT = VOID *;
+using EFI_VIRTUAL_ADDRESS = UINT64;
+using EFI_PHYSICAL_ADDRESS = UINT64;

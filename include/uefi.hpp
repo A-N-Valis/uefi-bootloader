@@ -1,4 +1,5 @@
 #pragma once
+#include "runtime_services.hpp"
 #include "simple_text.hpp"
 #include "types.hpp"
 
@@ -8,6 +9,21 @@ struct EFI_TABLE_HEADER {
   UINT32 HeaderSize;
   UINT32 CRC32;
   UINT32 Reserved;
+};
+
+struct EFI_MEMORY_DESCRIPTOR {
+  UINT32 Type;
+  EFI_PHYSICAL_ADDRESS PhysicalStart;
+  EFI_VIRTUAL_ADDRESS VirtualStart;
+  UINT64 NumberOfPages;
+  UINT64 Attribute;
+};
+
+struct EFI_GUID {
+  UINT32 Data1;
+  UINT16 Data2;
+  UINT16 Data3;
+  UINT8 Data4[8];
 };
 
 struct EFI_SYSTEM_TABLE {
@@ -20,4 +36,5 @@ struct EFI_SYSTEM_TABLE {
   EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *ConOut;
   EFI_HANDLE StandardErrorHandle;
   EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *StdErr;
+  EFI_RUNTIME_SERVICES *RuntimeServices;
 };
