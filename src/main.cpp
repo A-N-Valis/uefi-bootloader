@@ -8,6 +8,7 @@ extern "C" EFI_STATUS EFIAPI efi_main(
     EFI_HANDLE ImageHandle,
     EFI_SYSTEM_TABLE *SystemTable
 ) {
+    // Retrieve loaded image protocol using image handle
     EFI_BOOT_SERVICES *boot_services = SystemTable->BootServices;
     VOID *protocol_interface = nullptr;
 
@@ -27,6 +28,7 @@ extern "C" EFI_STATUS EFIAPI efi_main(
     EFI_LOADED_IMAGE_PROTOCOL *loaded_image = 
         static_cast<EFI_LOADED_IMAGE_PROTOCOL*>(protocol_interface);
     
+    // Retrieve simple file system protocol using device handle
     protocol_interface = nullptr;
 
     status = boot_services->OpenProtocol(
@@ -45,6 +47,7 @@ extern "C" EFI_STATUS EFIAPI efi_main(
     EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *simple_file_system = 
         static_cast<EFI_SIMPLE_FILE_SYSTEM_PROTOCOL*>(protocol_interface);
 
+    // Open filesystem root directory
     EFI_FILE_PROTOCOL *root_directory = nullptr;
 
     status = simple_file_system->OpenVolume(
@@ -56,6 +59,7 @@ extern "C" EFI_STATUS EFIAPI efi_main(
         return status;
     }
 
+    // Open kernel file in read mode
     EFI_FILE_PROTOCOL *kernel_file = nullptr;
     CHAR16 kernel_path[] = {
         '\\', 'k', 'e', 'r', 'n', 'e', 'l', '.', 'e', 'l', 'f', '\0'
@@ -73,12 +77,12 @@ extern "C" EFI_STATUS EFIAPI efi_main(
         return status;
     }
 
-    UINTN file_size = 0;
-
+    // Retrieve buffer size for EFI_FILE_INFO
+    UINTN file_info_size = 0;
     status = kernel_file->GetInfo(
         kernel_file,
         &EFI_FILE_INFO_ID,
-        &file_size,
+        &file_info_size,
         nullptr
     );
 
@@ -88,9 +92,10 @@ extern "C" EFI_STATUS EFIAPI efi_main(
 
     VOID *file_info_buffer = nullptr;
 
+    // Allocate memory for file info
     status = boot_services->AllocatePool(
         EFI_MEMORY_TYPE::EfiLoaderData,
-        file_size,
+        file_info_size,
         &file_info_buffer
     );
 
@@ -98,10 +103,11 @@ extern "C" EFI_STATUS EFIAPI efi_main(
         return status;
     }
     
+    // Retrieve file info into allocated memory
     status = kernel_file->GetInfo(
         kernel_file,
         &EFI_FILE_INFO_ID,
-        &file_size,
+        &file_info_size,
         file_info_buffer
     );
 
@@ -112,9 +118,11 @@ extern "C" EFI_STATUS EFIAPI efi_main(
     EFI_FILE_INFO *file_info = 
         static_cast<EFI_FILE_INFO*>(file_info_buffer);
 
-    UINT64 bytes_read = file_info->FileSize;
-    UINTN kernel_size = static_cast<UINTN>(bytes_read);
+    // Obtain kernel file size
+    UINT64 kernel_file_size = file_info->FileSize;
+    UINTN kernel_size = static_cast<UINTN>(kernel_file_size);
 
+    // Release file info buffer
     status = boot_services->FreePool(
         file_info_buffer
     );
@@ -123,22 +131,23 @@ extern "C" EFI_STATUS EFIAPI efi_main(
         return status;
     }
 
-    VOID *buffer = nullptr;
-
+    // Allocate memory for kernel file
+    VOID *kernel_buffer = nullptr;
     status = boot_services->AllocatePool(
         EFI_MEMORY_TYPE::EfiLoaderData,
         kernel_size,
-        &buffer
+        &kernel_buffer
     );
 
     if (status != EFI_SUCCESS) {
         return status;
     }
 
+    // Read kernel file into allocated memory
     status = kernel_file->Read(
         kernel_file,
         &kernel_size,
-        buffer
+        kernel_buffer
     );
 
     if (status != EFI_SUCCESS) {
