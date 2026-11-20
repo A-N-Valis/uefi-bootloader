@@ -1,4 +1,5 @@
 #include "boot_services.hpp"
+#include "elf.hpp"
 #include "loaded_image.hpp"
 #include "simple_file_system.hpp"
 #include "types.hpp"
@@ -152,6 +153,38 @@ extern "C" EFI_STATUS EFIAPI efi_main(
 
     if (status != EFI_SUCCESS) {
         return status;
+    }
+
+    // Validate Elf header
+    ELF64_EHDR *elf_header = static_cast<ELF64_EHDR*>(kernel_buffer);
+
+    if (kernel_size < sizeof(ELF64_EHDR) ||
+        elf_header->e_ident[0] != 0x7f ||
+        elf_header->e_ident[1] != 'E' ||
+        elf_header->e_ident[2] != 'L' ||
+        elf_header->e_ident[3] != 'F' ||
+        elf_header->e_ident[4] != 2 ||
+        elf_header->e_ident[5] != 1 ||
+        elf_header->e_ident[6] != 1 ||
+        elf_header->e_type != 2 ||
+        elf_header->e_machine != 62 ||
+        elf_header->e_version != 1 ||
+        elf_header->e_ehsize != sizeof(ELF64_EHDR)
+    ) {
+        return EFI_LOAD_ERROR;
+    }
+   
+    // Validate program header
+    UINT64 phdr_size = static_cast<UINT64>(
+        elf_header->e_phnum
+    ) * elf_header->e_phentsize;
+
+    if (elf_header->e_phoff >= kernel_size ||
+        elf_header->e_phentsize != sizeof(ELF64_PHDR) ||
+        elf_header->e_phnum == 0 ||
+        phdr_size > kernel_size - elf_header->e_phoff
+    ) {
+        return EFI_LOAD_ERROR;
     }
 
     return EFI_SUCCESS;
