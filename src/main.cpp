@@ -205,6 +205,24 @@ extern "C" EFI_STATUS EFIAPI efi_main(
             return EFI_LOAD_ERROR;
         }
 
+        if ((program_header->p_vaddr % PAGE_SIZE) !=
+            (program_header->p_offset % PAGE_SIZE)) {
+                return EFI_LOAD_ERROR;
+        }
+
+        UINT64 alignment = program_header->p_align;
+
+        if (alignment > 1) {
+            if ((alignment & (alignment - 1)) != 0) {
+                return EFI_LOAD_ERROR;
+            }
+
+            if ((program_header->p_vaddr % alignment) != 
+                (program_header->p_offset % alignment)) {
+                    return EFI_LOAD_ERROR;
+            }
+        }
+
         UINT64 page_offset = program_header->p_vaddr % PAGE_SIZE;
         UINT64 total_size = page_offset + program_header->p_memsz;
         UINTN pages = (total_size + PAGE_SIZE - 1) / PAGE_SIZE;
