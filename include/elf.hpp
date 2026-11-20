@@ -2,6 +2,7 @@
 #include "types.hpp"
 
 const UINTN EI_NIDENT = 16;
+const Elf64_Word PT_LOAD = 1;
 
 struct ELF64_EHDR {
     UINT8 e_ident[EI_NIDENT];

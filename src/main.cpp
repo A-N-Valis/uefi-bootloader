@@ -1,9 +1,12 @@
 #include "boot_services.hpp"
+#include <cstring>
 #include "elf.hpp"
 #include "loaded_image.hpp"
 #include "simple_file_system.hpp"
 #include "types.hpp"
 #include "uefi.hpp"
+
+const UINT64 PAGE_SIZE = 4096;
 
 extern "C" EFI_STATUS EFIAPI efi_main(
     EFI_HANDLE ImageHandle,
@@ -185,6 +188,55 @@ extern "C" EFI_STATUS EFIAPI efi_main(
         phdr_size > kernel_size - elf_header->e_phoff
     ) {
         return EFI_LOAD_ERROR;
+    }
+
+    // Load PT_LOAD segments into memory
+    UINT8 *buffer = static_cast<UINT8*>(kernel_buffer);
+
+    for (UINTN i = 0; i < elf_header->e_phnum; i++) {
+        Elf64_Off offset = elf_header->e_phoff + (i * elf_header->e_phentsize);
+        ELF64_PHDR *program_header = reinterpret_cast<ELF64_PHDR*>(buffer + offset);
+
+        if (program_header->p_type != PT_LOAD) {
+            continue;
+        }
+
+        if (program_header->p_filesz > program_header->p_memsz) {
+            return EFI_LOAD_ERROR;
+        }
+
+        UINT64 page_offset = program_header->p_vaddr % PAGE_SIZE;
+        UINT64 total_size = page_offset + program_header->p_memsz;
+        UINTN pages = (total_size + PAGE_SIZE - 1) / PAGE_SIZE;
+
+        EFI_PHYSICAL_ADDRESS physical_base = 0;
+
+        status = boot_services->AllocatePages(
+            EFI_ALLOCATE_TYPE::AllocateAnyPages,
+            EFI_MEMORY_TYPE::EfiLoaderData,
+            pages,
+            &physical_base
+        );
+
+        if (status != EFI_SUCCESS) {
+            return status;
+        }
+
+        UINT8 *physical_start = reinterpret_cast<UINT8*>(
+            physical_base + page_offset
+        );
+
+        memcpy(
+            physical_start,
+            buffer + program_header->p_offset,
+            program_header->p_filesz
+        );
+
+        memset(
+            physical_start + program_header->p_filesz,
+            0,
+            program_header->p_memsz - program_header->p_filesz
+        );
     }
 
     return EFI_SUCCESS;
