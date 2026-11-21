@@ -190,25 +190,10 @@ extern "C" EFI_STATUS EFIAPI efi_main(
         return EFI_LOAD_ERROR;
     }
 
-    // Load PT_LOAD segments into memory
-    VOID *loaded_segment_buffer = nullptr;
+    // Validate PT_LOAD segments
+    bool valid_entry_point = false;
 
-    status = boot_services->AllocatePool(
-        EFI_MEMORY_TYPE::EfiLoaderData,
-        sizeof(LoadedSegment) * elf_header->e_phnum,
-        &loaded_segment_buffer
-    );
-
-    if (status != EFI_SUCCESS) {
-        return status;
-    }
-
-    LoadedSegment *loaded_segments = 
-        static_cast<LoadedSegment*>(loaded_segment_buffer);
-
-    UINTN loaded_segment_count = 0;
     UINT8 *buffer = static_cast<UINT8*>(kernel_buffer);
-
     for (UINTN i = 0; i < elf_header->e_phnum; i++) {
         Elf64_Off offset = elf_header->e_phoff + (i * elf_header->e_phentsize);
         ELF64_PHDR *program_header = reinterpret_cast<ELF64_PHDR*>(buffer + offset);
@@ -219,6 +204,11 @@ extern "C" EFI_STATUS EFIAPI efi_main(
 
         if (program_header->p_filesz > program_header->p_memsz) {
             return EFI_LOAD_ERROR;
+        }
+        
+        if (program_header->p_offset > kernel_size ||
+            program_header->p_filesz > kernel_size - program_header->p_offset) {
+                return EFI_LOAD_ERROR;
         }
 
         if ((program_header->p_vaddr % PAGE_SIZE) !=
@@ -237,6 +227,45 @@ extern "C" EFI_STATUS EFIAPI efi_main(
                 (program_header->p_offset % alignment)) {
                     return EFI_LOAD_ERROR;
             }
+        }
+
+        if ((program_header->p_flags & PF_X) != 0 && 
+            program_header->p_filesz != 0 &&
+            elf_header->e_entry >= program_header->p_vaddr) {
+                if (elf_header->e_entry - program_header->p_vaddr < program_header->p_filesz) {
+                    valid_entry_point = true;
+                }
+        }
+    }
+
+    if (!valid_entry_point) {
+        return EFI_LOAD_ERROR;
+    }
+
+    // Load PT_LOAD segments into memory
+    VOID *loaded_segment_buffer = nullptr;
+
+    status = boot_services->AllocatePool(
+        EFI_MEMORY_TYPE::EfiLoaderData,
+        sizeof(LoadedSegment) * elf_header->e_phnum,
+        &loaded_segment_buffer
+    );
+
+    if (status != EFI_SUCCESS) {
+        return status;
+    }
+
+    LoadedSegment *loaded_segments = 
+        static_cast<LoadedSegment*>(loaded_segment_buffer);
+
+    UINTN loaded_segment_count = 0;
+
+    for (UINTN i = 0; i < elf_header->e_phnum; i++) {
+        Elf64_Off offset = elf_header->e_phoff + (i * elf_header->e_phentsize);
+        ELF64_PHDR *program_header = reinterpret_cast<ELF64_PHDR*>(buffer + offset);
+
+        if (program_header->p_type != PT_LOAD) {
+            continue;
         }
 
         UINT64 page_offset = program_header->p_vaddr % PAGE_SIZE;
