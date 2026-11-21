@@ -191,6 +191,22 @@ extern "C" EFI_STATUS EFIAPI efi_main(
     }
 
     // Load PT_LOAD segments into memory
+    VOID *loaded_segment_buffer = nullptr;
+
+    status = boot_services->AllocatePool(
+        EFI_MEMORY_TYPE::EfiLoaderData,
+        sizeof(LoadedSegment) * elf_header->e_phnum,
+        &loaded_segment_buffer
+    );
+
+    if (status != EFI_SUCCESS) {
+        return status;
+    }
+
+    LoadedSegment *loaded_segments = 
+        static_cast<LoadedSegment*>(loaded_segment_buffer);
+
+    UINTN loaded_segment_count = 0;
     UINT8 *buffer = static_cast<UINT8*>(kernel_buffer);
 
     for (UINTN i = 0; i < elf_header->e_phnum; i++) {
@@ -255,6 +271,17 @@ extern "C" EFI_STATUS EFIAPI efi_main(
             0,
             program_header->p_memsz - program_header->p_filesz
         );
+
+        LoadedSegment &segment = loaded_segments[loaded_segment_count];
+        segment.physical_base = physical_base;
+        segment.physical_address = physical_base + page_offset;
+        segment.page_count = pages;
+        segment.virtual_address = program_header->p_vaddr;
+        segment.file_size = program_header->p_filesz;
+        segment.memory_size = program_header->p_memsz;
+        segment.flags = program_header->p_flags;
+
+        loaded_segment_count++;
     }
 
     return EFI_SUCCESS;

@@ -31,3 +31,13 @@ struct ELF64_PHDR {
     Elf64_Xword p_memsz;
     Elf64_Xword p_align;
 };
+
+struct LoadedSegment {
+    EFI_PHYSICAL_ADDRESS physical_base;
+    EFI_PHYSICAL_ADDRESS physical_address;
+    UINTN page_count;
+    Elf64_Addr virtual_address;
+    Elf64_Xword file_size;
+    Elf64_Xword memory_size;
+    Elf64_Word flags;
+};
