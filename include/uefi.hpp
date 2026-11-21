@@ -4,6 +4,8 @@
 #include "simple_text.hpp"
 #include "types.hpp"
 
+const UINT32 EFI_MEMORY_DESCRIPTOR_VERSION = 1;
+
 struct EFI_TABLE_HEADER {
   UINT64 Signature;
   UINT32 Revision;
