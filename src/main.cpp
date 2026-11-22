@@ -315,6 +315,7 @@ extern "C" EFI_STATUS EFIAPI efi_main(
 
     // Retrieve memory map
     UINTN memory_map_size = 0;
+    UINTN memory_map_capacity = 0;
     UINTN map_key = 0;
     UINTN descriptor_size = 0;
     UINT32 descriptor_version = 0;
@@ -334,6 +335,7 @@ extern "C" EFI_STATUS EFIAPI efi_main(
 
     while (status == EFI_BUFFER_TOO_SMALL) {
         memory_map_size += 2 * descriptor_size;
+        memory_map_capacity = memory_map_size;
 
         if (void_memory_map != nullptr) {
             status = boot_services->FreePool(
@@ -373,6 +375,38 @@ extern "C" EFI_STATUS EFIAPI efi_main(
 
     if (descriptor_version != EFI_MEMORY_DESCRIPTOR_VERSION) {
         return EFI_LOAD_ERROR;
+    }
+
+    // Exit boot services
+    EFI_MEMORY_DESCRIPTOR *memory_map = 
+        static_cast<EFI_MEMORY_DESCRIPTOR*>(void_memory_map);
+
+    while (true) {
+        status = boot_services->ExitBootServices(
+            ImageHandle,
+            map_key
+        );
+
+        if (status == EFI_SUCCESS) {
+            break;
+        }
+
+        if (status != EFI_INVALID_PARAMETER) {
+            return status;
+        }
+
+        memory_map_size = memory_map_capacity;
+        status = boot_services->GetMemoryMap(
+            &memory_map_size,
+            memory_map,
+            &map_key,
+            &descriptor_size,
+            &descriptor_version
+        );
+
+        if (status != EFI_SUCCESS) {
+            return status;
+        }
     }
 
     return EFI_SUCCESS;
