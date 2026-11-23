@@ -289,16 +289,16 @@ extern "C" EFI_STATUS EFIAPI efi_main(
             physical_base + page_offset
         );
 
+        memset(
+            reinterpret_cast<VOID*>(physical_base),
+            0,
+            pages * PAGE_SIZE
+        );
+
         memcpy(
             physical_start,
             buffer + program_header->p_offset,
             program_header->p_filesz
-        );
-
-        memset(
-            physical_start + program_header->p_filesz,
-            0,
-            program_header->p_memsz - program_header->p_filesz
         );
 
         LoadedSegment &segment = loaded_segments[loaded_segment_count];
@@ -408,6 +408,4 @@ extern "C" EFI_STATUS EFIAPI efi_main(
             return status;
         }
     }
-
-    return EFI_SUCCESS;
 }
