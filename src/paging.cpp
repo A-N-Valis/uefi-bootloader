@@ -45,7 +45,16 @@ EFI_STATUS map_page(
         return EFI_INVALID_PARAMETER;
     }
 
+    UINT64 upper_bits = virtual_address >> 47;
+    if (upper_bits != 0 && upper_bits != 0x1ffff) {
+        return EFI_INVALID_PARAMETER;
+    }
+
     UINT64 address_mask = ((UINT64{1} << max_phy_addr) - 1) & ~UINT64{0xfff};
+
+    if (((pml4 | physical_address) & ~address_mask) != 0) {
+        return EFI_INVALID_PARAMETER;
+    }
 
     UINTN indexes[4] = {
         static_cast<UINTN>((virtual_address >> 39) & 0x1ff),
@@ -78,7 +87,16 @@ EFI_STATUS map_page(
         table = reinterpret_cast<UINT64*>(entry & address_mask);
     }
 
-    table[indexes[3]] = physical_address | PAGE_PRESENT | PAGE_WRITABLE;
+    UINT64 &entry = table[indexes[3]];
+    if ((entry & PAGE_PRESENT) != 0) {
+        if ((entry & address_mask) != physical_address) {
+            return EFI_LOAD_ERROR;
+        }
+
+        return EFI_SUCCESS;
+    }
+
+    entry = physical_address | PAGE_PRESENT | PAGE_WRITABLE;
 
     return EFI_SUCCESS;
 }
