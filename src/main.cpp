@@ -1,7 +1,9 @@
 #include "boot_services.hpp"
+#include <cpuid.h>
 #include <cstring>
 #include "elf.hpp"
 #include "loaded_image.hpp"
+#include "paging.hpp"
 #include "simple_file_system.hpp"
 #include "types.hpp"
 #include "uefi.hpp"
@@ -242,23 +244,21 @@ extern "C" EFI_STATUS EFIAPI efi_main(
         return EFI_LOAD_ERROR;
     }
 
-    // Load PT_LOAD segments into memory
-    VOID *loaded_segment_buffer = nullptr;
+    // Get max_phy_addr
+    UINT32 eax = 0, ebx = 0, ecx = 0, edx = 0;
+    if(!__get_cpuid(0x80000008U, &eax, &ebx, &ecx, &edx)) {
+        return EFI_UNSUPPORTED;
+    }
 
-    status = boot_services->AllocatePool(
-        EFI_MEMORY_TYPE::EfiLoaderData,
-        sizeof(LoadedSegment) * elf_header->e_phnum,
-        &loaded_segment_buffer
-    );
+    UINT8 max_phy_addr = static_cast<UINT8>(eax & 0xff);
+
+    // Load PT_LOAD segments into memory
+    EFI_PHYSICAL_ADDRESS pml4 = 0;
+    status = allocate_page_table(boot_services, &pml4);
 
     if (status != EFI_SUCCESS) {
         return status;
     }
-
-    LoadedSegment *loaded_segments = 
-        static_cast<LoadedSegment*>(loaded_segment_buffer);
-
-    UINTN loaded_segment_count = 0;
 
     for (UINTN i = 0; i < elf_header->e_phnum; i++) {
         Elf64_Off offset = elf_header->e_phoff + (i * elf_header->e_phentsize);
@@ -301,16 +301,22 @@ extern "C" EFI_STATUS EFIAPI efi_main(
             program_header->p_filesz
         );
 
-        LoadedSegment &segment = loaded_segments[loaded_segment_count];
-        segment.physical_base = physical_base;
-        segment.physical_address = physical_base + page_offset;
-        segment.page_count = pages;
-        segment.virtual_address = program_header->p_vaddr;
-        segment.file_size = program_header->p_filesz;
-        segment.memory_size = program_header->p_memsz;
-        segment.flags = program_header->p_flags;
+        EFI_VIRTUAL_ADDRESS virtual_base = program_header->p_vaddr - page_offset;
+        for (UINTN page = 0; page < pages; page++) {
+            UINT64 offset = page * PAGE_SIZE;
 
-        loaded_segment_count++;
+            status = map_page(
+                boot_services,
+                pml4,
+                physical_base + offset,
+                virtual_base + offset,
+                max_phy_addr
+            );
+
+            if (status != EFI_SUCCESS) {
+                return status;
+            }
+        }
     }
 
     // Retrieve memory map
