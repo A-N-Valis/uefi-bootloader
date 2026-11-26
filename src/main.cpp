@@ -9,6 +9,7 @@
 #include "uefi.hpp"
 
 const UINT64 PAGE_SIZE = 4096;
+const UINTN STACK_PAGES = 4;
 
 extern "C" EFI_STATUS EFIAPI efi_main(
     EFI_HANDLE ImageHandle,
@@ -318,6 +319,66 @@ extern "C" EFI_STATUS EFIAPI efi_main(
             }
         }
     }
+
+    // Identity map bootloader image
+    EFI_PHYSICAL_ADDRESS image_base = reinterpret_cast<UINT64>(loaded_image->ImageBase);
+    UINT64 image_size = loaded_image->ImageSize;
+
+    if (image_size == 0) {
+        return EFI_LOAD_ERROR;
+    }
+
+    EFI_PHYSICAL_ADDRESS image_start = image_base - (image_base % PAGE_SIZE);
+    UINT64 total_size = image_size + (image_base % PAGE_SIZE);
+    UINTN image_pages = (total_size + PAGE_SIZE - 1) / PAGE_SIZE;
+
+    for (UINTN page = 0; page < image_pages; page++) {
+        EFI_PHYSICAL_ADDRESS address = image_start + page * PAGE_SIZE;
+        
+        status = map_page(
+            boot_services,
+            pml4,
+            address,
+            address,
+            max_phy_addr
+        );
+
+        if (status != EFI_SUCCESS) {
+            return status;
+        }
+    }
+
+    // Identity map stack
+    EFI_PHYSICAL_ADDRESS stack_base = 0;
+
+    status = boot_services->AllocatePages(
+        EFI_ALLOCATE_TYPE::AllocateAnyPages,
+        EFI_MEMORY_TYPE::EfiLoaderData,
+        STACK_PAGES,
+        &stack_base
+    );
+
+    if (status != EFI_SUCCESS) {
+        return status;
+    }
+
+    for (UINTN page = 0; page < STACK_PAGES; page++) {
+        EFI_PHYSICAL_ADDRESS address = stack_base + page * PAGE_SIZE;
+
+        status = map_page(
+            boot_services,
+            pml4,
+            address,
+            address,
+            max_phy_addr
+        );
+
+        if (status != EFI_SUCCESS) {
+            return status;
+        }
+    }
+
+    EFI_VIRTUAL_ADDRESS stack_top = stack_base + STACK_PAGES * PAGE_SIZE;
 
     // Retrieve memory map
     UINTN memory_map_size = 0;
