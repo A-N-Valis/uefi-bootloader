@@ -475,4 +475,25 @@ extern "C" EFI_STATUS EFIAPI efi_main(
             return status;
         }
     }
+
+    // switch CR3 and RSP and jump to ELF entry point
+    EFI_VIRTUAL_ADDRESS kernel_entry = elf_header->e_entry;
+
+    asm volatile (
+        "cli\n"
+        "cld\n"
+        "mov %%cr4, %%rax\n"
+        "btrq $7, %%rax\n"
+        "mov %%rax, %%cr4\n"
+        "mov %0, %%rsp\n"
+        "mov %1, %%cr3\n"
+        "jmp *%2"
+        :
+        : "r"(stack_top),
+          "r"(pml4),
+          "r"(kernel_entry)
+        : "rax", "cc", "memory"
+    );
+
+    __builtin_unreachable();
 }
