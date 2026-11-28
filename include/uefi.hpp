@@ -1,8 +1,9 @@
 #pragma once
-#include "boot_services.hpp"
-#include "runtime_services.hpp"
 #include "simple_text.hpp"
 #include "types.hpp"
+
+struct EFI_BOOT_SERVICES;
+struct EFI_RUNTIME_SERVICES;
 
 const UINT32 EFI_MEMORY_DESCRIPTOR_VERSION = 1;
 

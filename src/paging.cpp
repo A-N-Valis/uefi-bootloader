@@ -21,10 +21,10 @@ EFI_STATUS allocate_page_table(
         return status;
     }
 
-    memset(
+    boot_services->SetMem(
         reinterpret_cast<VOID*>(*page_table),
-        0,
-        4096
+        4096,
+        0
     );
 
     return EFI_SUCCESS;

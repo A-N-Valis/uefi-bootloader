@@ -1,3 +1,5 @@
+#pragma once
+#include "runtime_services.hpp"
 #include "uefi.hpp"
 
 EFI_GUID EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID = EFI_GUID {
@@ -18,6 +20,7 @@ UINT64 EFI_FILE_MODE_READ = 0x0000000000000001;
 
 struct EFI_SIMPLE_FILE_SYSTEM_PROTOCOL;
 struct EFI_FILE_PROTOCOL;
+struct EFI_FILE_IO_TOKEN;
 
 typedef EFI_STATUS (EFIAPI *EFI_FILE_OPEN)(
     EFI_FILE_PROTOCOL *This,

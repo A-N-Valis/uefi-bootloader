@@ -1,6 +1,5 @@
 #include "boot_services.hpp"
 #include <cpuid.h>
-#include <cstring>
 #include "elf.hpp"
 #include "loaded_image.hpp"
 #include "paging.hpp"
@@ -290,13 +289,13 @@ extern "C" EFI_STATUS EFIAPI efi_main(
             physical_base + page_offset
         );
 
-        memset(
+        boot_services->SetMem(
             reinterpret_cast<VOID*>(physical_base),
-            0,
-            pages * PAGE_SIZE
+            pages * PAGE_SIZE,
+            0
         );
 
-        memcpy(
+        boot_services->CopyMem(
             physical_start,
             buffer + program_header->p_offset,
             program_header->p_filesz
